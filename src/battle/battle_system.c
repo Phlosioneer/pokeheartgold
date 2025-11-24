@@ -99,7 +99,7 @@ Pokemon *BattleSystem_GetPartyMon(BattleSystem *bsys, int battlerId, int index) 
     }
 }
 
-u32 *ov12_0223A8D4(BattleSystem *bsys) {
+PokepicManager* ov12_0223A8D4(BattleSystem *bsys) {
     return bsys->unk88;
 }
 
@@ -1244,7 +1244,7 @@ u8 BattleSystem_GetChatotVoiceParam(BattleSystem *bsys, int battlerId) {
     }
 }
 
-u32 ov12_0223C134(BattleSystem *bsys) {
+Pokemon* ov12_0223C134(BattleSystem *bsys) {
     return bsys->unk2488;
 }
 

@@ -16,15 +16,22 @@
 
 #include "battle/battle_controller.h"
 #include "battle/battle_controller_player.h"
+#include "battle/battle_controller_opponent.h"
+#include "battle/battle_022378C0.h"
 #include "battle/overlay_12_0224E4FC.h"
 #include "msgdata/msg/msg_0197.h"
 
 #include "assert.h"
 #include "item.h"
+#include "naming_screen.h"
+#include "obj_char_transfer.h"
+#include "overlay_07.h"
+#include "overlay_18.h"
 #include "palette.h"
 #include "party.h"
 #include "pokemon.h"
 #include "pokemon_mood.h"
+#include "pokedex_util.h"
 #include "render_window.h"
 #include "sound.h"
 #include "sound_chatot.h"
@@ -33,6 +40,7 @@
 #include "text.h"
 #include "touchscreen.h"
 #include "unk_02005D10.h"
+#include "unk_0200FA24.h"
 #include "unk_0208805C.h"
 
 int BattleScriptReadWord(BattleContext *ctx);
@@ -40,8 +48,10 @@ static void BattleScriptIncrementPointer(BattleContext *ctx, int adrs);
 static void BattleScriptJump(BattleContext *ctx, NarcId narcId, int adrs);
 static void BattleScriptGotoSubscript(BattleContext *ctx, NarcId narcId, int adrs);
 static void *BattleScriptGetVarPointer(BattleSystem *bsys, BattleContext *ctx, int var);
-
+u32 ov12_02247228(BattleSystem* arg0, BattleContext* arg1);
 u8 GetBattlerIDBySide(BattleSystem *bsys, BattleContext *ctx, u32 a2);
+static void Task_GetPokemon(SysTask* task, GetterWork* data);
+void ov12_02237D00(BattleSystem* bsys);
 
 extern BtlCmdFunc sBattleScriptCommandTable[];
 
@@ -1398,8 +1408,6 @@ BOOL BtlCmd_GoToIfAnySwitches(BattleSystem *bsys, BattleContext *ctx) {
     return FALSE;
 }
 
-void Task_GetPokemon(SysTask *task, void *data);
-
 BOOL BtlCmd_StartCatchMonTask(BattleSystem *bsys, BattleContext *ctx) {
     BattleScriptIncrementPointer(ctx, 1);
 
@@ -1412,7 +1420,7 @@ BOOL BtlCmd_StartCatchMonTask(BattleSystem *bsys, BattleContext *ctx) {
     ctx->getterWork->unk24 = unkA;
     ctx->getterWork->unk2C = ItemToBallId(ctx->itemTemp);
 
-    SysTask_CreateOnMainQueue(Task_GetPokemon, ctx->getterWork, 0);
+    SysTask_CreateOnMainQueue((SysTaskFunc)Task_GetPokemon, ctx->getterWork, 0);
 
     return FALSE;
 }
@@ -6501,3 +6509,511 @@ void BattleScript_CalcEffortValues(Party* arg0, int arg1, u32 arg2, u32 arg3) {
     FreeMonPersonal(poke_stats);
 }
 
+void Task_GetPokemon(SysTask* task, GetterWork* data) {
+    PokepicManager* sp24;
+    s32 var_r7;
+
+    MsgData* sp20 = BattleSystem_GetMessageData(data->bsys);
+    PaletteData* paletteData = BattleSystem_GetPaletteData(data->bsys);
+    sp24 = ov12_0223A8D4(data->bsys);
+    var_r7 = 1;
+    if (MaskOfFlagNo(1) & data->ctx->switchInFlag) {
+        var_r7 = 3;
+    }
+    switch (data->state) {
+    case 0:
+        if (data->unk24 == 0) {
+            UnkStruct_02233DB8 sp130;
+            sp130.unk8 = 3;
+            sp130.unk4 = 5;
+            sp130.unkC = var_r7 + 0x4E20;
+            sp130.unk10 = data->unk2C;
+            sp130.unk1C = BattleSystem_GetSpriteRenderer(data->bsys);
+            sp130.unk20 = BattleSystem_GetPaletteData(data->bsys);
+            sp130.unk14 = 1;
+            sp130.unk18 = 0;
+            sp130.bsys = data->bsys;
+            if (BattleSystem_GetBattleType(data->bsys) & 2) {
+                if (var_r7 == 1) {
+                    sp130.unk0 = 0x10;
+                } else {
+                    sp130.unk0 = 0x11;
+                }
+            } else {
+                sp130.unk0 = 0xF;
+            }
+            data->unk8 = ov07_02233DB8(&sp130);
+            data->state = 1U;
+            PlaySE(0x70A);
+            data->bsys->unk2422++;
+            ov07_02232F58(data->unk8, 0);
+        } else {
+            OpponentData* opponent = BattleSystem_GetOpponentData(data->bsys, 0);
+            if (ov07_02233F20(opponent->unk88) != 4) {
+                data->unk8 = (s32) opponent->unk88;
+                opponent->unk88 = 0;
+                data->state = 1U;
+                PlaySE(0x70A);
+                data->bsys->unk2422++;
+                ov07_02232F58(data->unk8, 0);
+            }
+        }
+        data->unk30[4] = 0;
+        return;
+    case 1:
+        if (ov07_02232F60(data->unk8, 0) == 0) {
+            if (BattleSystem_GetBattleType(data->bsys) & 1) {
+                sub_0200602C(0x5E6, 0x75);
+                ov07_02232F58(data->unk8, 2);
+                data->state = 0x1AU;
+                return;
+            }
+            sub_0200602C(0x708, 0x75);
+            ov07_02232F58(data->unk8, 1);
+            data->state = 2U;
+            data->unk30[1] = 0x17;
+            return;
+        }
+        break;
+    case 2:
+        if (--data->unk30[1] == 0) {
+            ov12_022628A0(data->bsys, var_r7, data->unk2C);
+            data->unk30[2] = ov12_02247228(data->bsys, data->ctx);
+            if (data->unk30[2] < 4) {
+                data->unk30[3] = data->unk30[2];
+            } else {
+                data->unk30[3] = 3;
+            }
+            data->state = 3U;
+            return;
+        }
+        break;
+    case 3:
+        if (!((ov07_02232F60(data->unk8, 1) != 0) || (Link_QueueNotEmpty(data->ctx) == 0))) {
+            ov07_02232F58(data->unk8, 3);
+            data->state = 4U;
+            return;
+        }
+        break;
+    case 4:
+        if (ov07_02232F60(data->unk8, 3) == 0) {
+            data->state = 5U;
+            return;
+        }
+        break;
+    case 5:
+        if (data->unk30[3] == 0) {
+            if (data->unk30[2] == 4) {
+                data->state = 7U;
+                data->unk30[1] = 0xC;
+                return;
+            }
+            data->state = 0x1DU;
+            return;
+        }
+        ov07_02232F58(data->unk8, 4);
+        data->state = 6U;
+        data->unk30[1] = 0xC;
+        return;
+    case 6:
+        if (ov07_02232F60(data->unk8, 4) == 0) {
+            if (--data->unk30[1] == 0) {
+                data->unk30[3]--;
+                data->state = 5U;
+                return;
+            }
+        }
+        break;
+    case 7:
+        if (--data->unk30[1] == 0) {
+            ov07_02232F58(data->unk8, 6);
+            sub_0200602C(0x709, 0x75);
+            data->state = 8U;
+            return;
+        }
+        break;
+    case 8:
+        if (ov07_02232F60(data->unk8, 6) == 0) {
+            BattleMessage msg;
+            msg.id = 0x363;
+            msg.tag = 0x82;
+            msg.param[0] = var_r7;
+            data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+            data->unk30[1] = 0x1E;
+            data->state = 9U;
+            PlayBGM(SEQ_GS_WIN2);
+            BattleSystem_SetCriticalHpMusicFlag(data->bsys, 2);
+            return;
+        }
+        break;
+    case 9:
+        if (TextPrinterCheckActive(data->unk30[0]) == 0) {
+            data->state = 0xAU;
+            ov07_02232F58(data->unk8, 7);
+            return;
+        }
+        break;
+    case 10:
+        if (!((ov07_02232F60(data->unk8, 7) != 0) || (--data->unk30[1] != 0))) {
+            ov12_0223BD8C(data->bsys, var_r7);
+            Pokemon* selectedMon = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            if (BattleSystem_GetBattleType(data->bsys) & 0x600) {
+                ov12_022567D4(data->bsys, data->ctx, BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]));
+                sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+                PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, 0, 0x10, 0);
+                Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                data->state = 0x21U;
+                data->unk30[4] = 1;
+                return;
+            }
+            if (BattleSystem_CheckMonCaught(data->bsys, GetMonData(selectedMon, 5, 0)) != 0) {
+                if (BattleSystem_GetBattleType(data->bsys) & 0x1000) {
+                    sub_0201649C(BattleSystem_GetMessageIcon(/* guess */ data->bsys), 1);
+                    PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, 0, 0x10, 0);
+                    Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                    data->state = 0x16U;
+                    data->unk30[4] = 1;
+                    return;
+                }
+                sub_0201649C(BattleSystem_GetMessageIcon(/* guess */ data->bsys), 1);
+                PaletteData_BeginPaletteFade(paletteData, 5, 0xFFFF, 1, 0, 0x10, 0);
+                Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                data->state = 0x10U;
+                return;
+            }
+            BattleMessage msg;
+            msg.id = 0x367;
+            msg.tag = 0x82;
+            msg.param[0] = var_r7;
+            data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+            data->unk30[1] = 0x1E;
+            data->state = 0xBU;
+            ov12_0223BB44(data->bsys);
+            return;
+        }
+        break;
+    case 11:
+        if (TextPrinterCheckActive(data->unk30[0]) == 0) {
+            if (--data->unk30[1] == 0) {
+                data->state = 0xCU;
+                PaletteData_BeginPaletteFade(paletteData, 5, 0xFFFF, 1, 0, 0x10, 0);
+                Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+                return;
+            }
+        }
+        break;
+    case 12:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            ov07_02233ECC(data->unk8);
+            PokepicManager_DeleteAllPics(sp24);
+            ov12_02237CC4(data->bsys);
+            ov12_02265FC4(ov12_0223A8F4(data->bsys, 0), 0);
+            ov12_02265FC4(ov12_0223A8F4(data->bsys, 1), 0);
+            ov12_02261294(BattleSystem_GetOpponentData(data->bsys, 0), 0);
+
+            UnkStruct_021F8974 spD0;
+            spD0.unk0 = BattleSystem_GetBgConfig(data->bsys);
+            spD0.unk4 = BattleSystem_GetPaletteData(data->bsys);
+            spD0.unk8 = sp24;
+            spD0.unk14 = 5;
+            spD0.unkC = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            spD0.unk10 = Pokedex_IsNatDexEnabled(BattleSystem_GetPokedex(data->bsys));
+            data->unk50[1] = ObjCharTransfer_PopTaskManager();
+            data->unk50[0] = ov18_021F8974(&spD0);
+            data->state = 0xDU;
+            return;
+        }
+        break;
+    case 13:
+        if (ov18_021F89C8(data->unk50[0]) == 1) {
+            if (1 & gSystem.newKeys) {
+                data->state = 0xEU;
+            } else if (System_GetTouchNew() != 0) {
+                PlaySE(0x5DC);
+                data->state = 0xEU;
+            }
+            if (data->state == 0xE) {
+                if (BattleSystem_GetBattleType(data->bsys) & 0x1000) {
+                    PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, 0, 0x10, 0);
+                    Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                    return;
+                }
+                PaletteData_BeginPaletteFade(paletteData, 5, 0xFFFF, 1, 0, 0x10, 0);
+                return;
+            }
+        }
+        break;
+    case 14: {
+        if (BattleSystem_GetBattleType(data->bsys) & 0x1000) {
+            data->state = 0x17U;
+            return;
+        }
+        Pokepic* temp_r0_8 = ov18_021F95F8(data->unk50[0]);
+        Pokepic_AddAttr(temp_r0_8, 0, 4);
+        if (Pokepic_GetAttr(temp_r0_8, 0) >= 0x80) {
+            Pokepic_SetAttr(temp_r0_8, 0, 0x80);
+            ov18_021F95AC(data->unk50[0]);
+            data->state = 0xFU;
+            return;
+        }
+        break;
+    }
+    case 15:
+        ov18_021F89D0(data->unk50[0]);
+        ObjCharTransfer_PushTaskManager(data->unk50[1]);
+        ov12_02237D00(data->bsys);
+        PaletteData_BeginPaletteFade(paletteData, 5, 0xFFFF, 1, 0x10, 0, 0);
+        data->state = 0x11U;
+        return;
+    case 16:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            Pokemon* selectedMon = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            ov07_02233ECC(data->unk8);
+            PokepicManager_DeleteAllPics(sp24);
+            ov12_02261294(BattleSystem_GetOpponentData(data->bsys, 0), 0);
+            ov12_02237CC4(data->bsys);
+            ov12_02237D00(data->bsys);
+            PokepicTemplate spC0;
+            GetPokemonSpriteCharAndPlttNarcIds(&spC0, selectedMon, 2);
+            PokepicManager_CreatePokepic(sp24, &spC0, 0x80, 0x48, 0, 0, 0, 0);
+            PaletteData_BeginPaletteFade(paletteData, 5, 0xFFFF, 1, 0x10, 0, 0);
+            Pokepic_StartPaletteFadeAll(sp24, 0x10, 0, 0, 0);
+            data->state = 0x11U;
+            return;
+        }
+        break;
+    case 17:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            data->state = 0x12U;
+            sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 0);
+            PaletteData_SetAutoTransparent(paletteData, 1);
+            return;
+        }
+        break;
+    case 18:
+        BattleController_EmitDrawYesNoBox(data->bsys, data->ctx, 0, 0x364, 5, 0, data->ctx->selectedMonIndex[var_r7] | var_r7);
+        data->state = (u32) (data->state + 1);
+        return;
+    case 19:
+        if (BattleBuffer_GetNext(data->ctx, 0) != 0) {
+            if (BattleBuffer_GetNext(data->ctx, 0) == 0xFF) {
+                data->state = 0x16U;
+                return;
+            }
+            sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+            PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, 0, 0x10, 0);
+            Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+            data->state = 0x14U;
+            return;
+        }
+        break;
+    case 20:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            sub_0200FBF4(0, 0);
+            sub_0200FBF4(1, 0);
+            Pokemon* selectedMon = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            NamingScreenArgs* nameArgs = NamingScreen_CreateArgs(HEAP_ID_BATTLE, NAME_SCREEN_POKEMON, GetMonData(selectedMon, HEAP_ID_BATTLE, 0), 0xA, BattleSystem_GetOptions(data->bsys), 0);
+            data->unk50[1] = nameArgs;
+            u32 messageId;
+            if (BattleSystem_GetPartySize(data->bsys, 0) < 6) {
+                messageId = 0;
+            } else {
+                messageId = ov12_0223BB1C(data->bsys) + 0x496;
+            }
+            nameArgs->battleMsgId = messageId;
+            nameArgs->monForm = GetMonData(selectedMon, 0x70, 0);
+            nameArgs->pcStorage = BattleSystem_GetPcStorage(data->bsys);
+            nameArgs->monGender = GetMonData(selectedMon, 0x6F, 0);
+            data->unk50[0] = OverlayManager_New(&gOverlayTemplate_NamingScreen, nameArgs, HEAP_ID_BATTLE);
+            data->state = 0x15U;
+            BattleSystem_HpBar_Delete(data->bsys);
+            OpponentData* currentOpponent;
+            for (int i = 0; i < BattleSystem_GetMaxBattlers(data->bsys); i++) {
+                currentOpponent = BattleSystem_GetOpponentData(data->bsys, i);
+                if (currentOpponent->unk18 != 0) {
+                    Sprite_DeleteAndFreeResources(currentOpponent->unk18);
+                    currentOpponent->unk18 = 0;
+                }
+            }
+            ov12_02237B6C(data->bsys);
+            ov12_0223BBF0(data->bsys, 1);
+            return;
+        }
+        break;
+    case 21:
+        if (OverlayManager_Run(data->unk50[0]) != 0) {
+            NamingScreenArgs* nameArgs = data->unk50[1];
+            Pokemon* selectedMon = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            if (nameArgs->noInput == FALSE) {
+                SetMonData(selectedMon, 0x78, nameArgs->nameInputString);
+                BattleSystem_GameStatIncrement(data->bsys, 0x32);
+            }
+            NamingScreen_DeleteArgs(nameArgs);
+            OverlayManager_Delete(data->unk50[0]);
+            ov12_0223BBF0(data->bsys, 2);
+            data->state = 0x18U;
+            return;
+        }
+        break;
+    case 22:
+    case 23:
+    case 24:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            struct PokemonStorageSystem* sp1C;
+            s32 sp18;
+            Party* party = BattleSystem_GetParty(data->bsys, 0);
+            Pokemon* selectedMon = BattleSystem_GetPartyMon(data->bsys, var_r7, data->ctx->selectedMonIndex[var_r7]);
+            BattleSystem_SetPokedexCaught(data->bsys, var_r7);
+            ov12_022567D4(data->bsys, data->ctx, selectedMon);
+            ov12_0223B870(data->bsys, selectedMon);
+            BattleController_EmitIncrementGameStat(data->bsys, 0, 0, 0xA);
+            if (BattleSystem_GetBattleType(data->bsys) & 0x1000) {
+                if (data->state == 0x17) {
+                    ov18_021F89D0(data->unk50[0]);
+                    ObjCharTransfer_PushTaskManager(data->unk50[1]);
+                    ov12_02237D00(data->bsys);
+                }
+                CopyPokemonToPokemon(selectedMon, ov12_0223C134(data->bsys));
+                if (data->state == 0x16) {
+                    sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+                }
+                data->state = 0x21U;
+                return;
+            }
+            if (Party_AddMon(party, selectedMon) == 1) {
+                if (data->state == 0x16) {
+                    sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+                    PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, 0, 0x10, 0);
+                    Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                }
+                data->state = 0x21U;
+                return;
+            }
+            sp1C = BattleSystem_GetPcStorage(data->bsys);
+            sp18 = PCStorage_GetActiveBox(sp1C);
+            u32 availableBox = PCStorage_FindFirstBoxWithEmptySlot(sp1C);
+            PCStorage_SetActiveBox(sp1C, availableBox);
+            for (int i = 0; i < 4; i++) {
+                u32 sp2C = GetMonData(selectedMon, i + 0x42, 0);
+                SetMonData(selectedMon, i + 0x3A, &sp2C);
+            }
+            if (Mon_UpdateGiratinaForm(selectedMon) != -1) {
+                BattleSystem_SetPokedexCaught(data->bsys, var_r7);
+            }
+            PCStorage_PlaceMonInBoxFirstEmptySlot(sp1C, availableBox, Mon_GetBoxMon(selectedMon));
+            if (data->state == 0x16) {
+                BattleMessage msg;
+                if (sp18 == availableBox) {
+                    msg.id =  (ov12_0223BB1C(/* guess: */ data->bsys) + 0x496);
+                    msg.tag = 0x93;
+                    msg.param[0] = var_r7;
+                    msg.param[1] = sp18;
+                } else {
+                    msg.id = (ov12_0223BB1C(/* guess: */ data->bsys) + 0x498);
+                    msg.tag = 0xAF;
+                    msg.param[0] = var_r7;
+                    msg.param[1] = sp18;
+                    msg.param[2] = availableBox;
+                }
+                data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+                data->unk30[1] = 0x1E;
+                data->state = 0x19U;
+                return;
+            }
+            data->state = 0x21U;
+            return;
+        }
+        break;
+    case 25:
+        if (TextPrinterCheckActive(data->unk30[0]) == 0) {
+            if (--data->unk30[1] == 0) {
+                sub_0201649C(BattleSystem_GetMessageIcon(data->bsys), 1);
+                PaletteData_BeginPaletteFade(paletteData, 0xF, 0xFFFF, 1, /* guess: */0, 0x10, 0);
+                Pokepic_StartPaletteFadeAll(sp24, 0, 0x10, 0, 0);
+                data->state = 0x21U;
+                return;
+            }
+        }
+        break;
+    case 26:
+        if (ov07_02232F60(data->unk8, 2) == 0) {
+            ov07_02233ECC(data->unk8);
+            BattleMessage msg;
+            msg.id = 0x35B;
+            msg.tag = 0;
+            data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+            data->unk30[1] = 0x1E;
+            data->state = 0x1BU;
+            return;
+        }
+        break;
+    case 27:
+        if ((TextPrinterCheckActive(data->unk30[0]) == 0) && (--data->unk30[1] == 0)) {
+            BattleMessage msg;
+            msg.id = 0x35C;
+            msg.tag = 0;
+            data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+            data->unk30[1] = 0x1E;
+            data->state = 0x1CU;
+            return;
+        }
+        break;
+    case 28:
+        if (TextPrinterCheckActive(data->unk30[0]) == 0) {
+            if (--data->unk30[1] == 0) {
+                data->ctx->getterWork = 0;
+                Heap_Free(data);
+                SysTask_Destroy(task);
+                return;
+            }
+        }
+    default:
+        return;
+    case 29:
+        BattleController_EmitPokemonSendOut(data->bsys, var_r7, data->unk2C, 1);
+        data->state = 0x1EU;
+        data->unk30[1] = 2;
+        return;
+    case 30:
+        if (--data->unk30[1] == 0) {
+            ov07_02233ECC(data->unk8);
+            data->state = 0x1FU;
+            return;
+        }
+        break;
+    case 31:
+        if (Link_QueueNotEmpty(data->ctx) != 0) {
+            BattleMessage msg;
+            msg.id = (s16) (data->unk30[2] + 0x35F);
+            msg.tag = 0;
+            data->unk30[0] = BattleSystem_PrintBattleMessage(data->bsys, sp20, &msg, BattleSystem_GetTextFrameDelay(data->bsys));
+            data->unk30[1] = 0x1E;
+            data->state = 0x20U;
+            return;
+        }
+        break;
+    case 32:
+        if (TextPrinterCheckActive(data->unk30[0]) == 0) {
+            if (--data->unk30[1] == 0) {
+                data->ctx->getterWork = 0;
+                Heap_Free(data);
+                SysTask_Destroy(task);
+                return;
+            }
+        }
+        break;
+    case 33:
+        if (PaletteData_GetSelectedBuffersBitmask(paletteData) == 0) {
+            if (data->unk30[4] != 0) {
+                ov07_02233ECC(data->unk8);
+                PokepicManager_DeleteAllPics(sp24);
+            }
+            data->bsys->battleOutcomeFlag = 4;
+            data->ctx->getterWork = 0;
+            Heap_Free(data);
+            SysTask_Destroy(task);
+        }
+        break;
+    }
+}

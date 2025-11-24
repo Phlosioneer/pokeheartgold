@@ -476,13 +476,15 @@ typedef struct BattleHpBar {
 
 typedef struct OpponentData {
     u32 unk0[6];
-    u32 unk18;
+    ManagedSprite* unk18;
     u32 *unk1C;
     Pokepic *pokepic;
     u32 *unk24;
     BattleHpBar hpBar;
     void *unk80;
-    u8 unk84[0x110];
+    u32 unk84;
+    u32 unk88;
+    u8 unk8C[0x108];
     u8 unk194;
     u8 unk195;
     u8 unk196;
@@ -541,7 +543,7 @@ struct BattleSystem {
     PCStorage *storage;
     Party *trainerParty[4];
     SOUND_CHATOT *chatotVoice[4];
-    u32 *unk88;
+    PokepicManager *unk88;
     u32 *unk8C;
     SpriteSystem *spriteRenderer;
     SpriteManager *gfxHandler;
@@ -624,7 +626,7 @@ struct BattleSystem {
     u32 unk2478;
     SysTask *unk247C;
     u8 chatotVoiceParam[4];
-    u32 unk2488;
+    Pokemon* unk2488;
     u8 unk248C[4];
 };
 

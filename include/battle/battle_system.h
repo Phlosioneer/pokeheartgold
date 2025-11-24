@@ -7,6 +7,7 @@
 #include "bag.h"
 #include "pokemon.h"
 #include "text.h"
+#include "pokepic.h"
 
 BgConfig *BattleSystem_GetBgConfig(BattleSystem *bsys);
 Window *BattleSystem_GetWindow(BattleSystem *bsys, int index);
@@ -17,7 +18,7 @@ int BattleSystem_GetMaxBattlers(BattleSystem *bsys);
 Party *BattleSystem_GetParty(BattleSystem *bsys, int battlerId);
 int BattleSystem_GetPartySize(BattleSystem *bsys, int battlerId);
 Pokemon *BattleSystem_GetPartyMon(BattleSystem *bsys, int battlerId, int index);
-u32 *ov12_0223A8D4(BattleSystem *bsys);
+PokepicManager *ov12_0223A8D4(BattleSystem *bsys);
 u32 *ov12_0223A8DC(BattleSystem *bsys);
 SpriteSystem *BattleSystem_GetSpriteRenderer(BattleSystem *bsys);
 SpriteManager *BattleSystem_GetGfxHandler(BattleSystem *bsys);
@@ -133,7 +134,7 @@ void ov12_0223BFFC(BattleSystem *bsys, u32 flag);
 BOOL ov12_0223C080(BattleSystem *bsys);
 void ov12_0223C0C4(BattleSystem *bsys);
 u8 BattleSystem_GetChatotVoiceParam(BattleSystem *bsys, int battlerId);
-u32 ov12_0223C134(BattleSystem *bsys);
+Pokemon* ov12_0223C134(BattleSystem *bsys);
 u8 ov12_0223C140(BattleSystem *bsys, u32 battlerId);
 void ov12_0223C1A0(BattleSystem *bsys, u8 *buffer);
 void ov12_0223C1C4(BattleSystem *bsys, u8 *buffer);

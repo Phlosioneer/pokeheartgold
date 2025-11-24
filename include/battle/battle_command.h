@@ -4,6 +4,8 @@
 #include "battle/battle.h"
 #include "battle/battle_system.h"
 
+
+
 // Realistically these should all be static in battle_command.c, but there's an array in battle_command_data.s that needs these functions so we have to keep them public until that can be decompiled, and at the same time we don't want the compiler to allow for functions without declarations, hence the existance of this header file
 
 BOOL RunBattleScript(BattleSystem *bsys, BattleContext *ctx);
@@ -241,5 +243,7 @@ int GetMoveMessageNo(BattleContext *ctx, int move);
 void BattleScript_CalcEffortValues(Party *party, int slot, u32 species, u32 form);
 void ov12_02248228(BattleSystem *bsys, GetterWork *data, Pokemon *mon);
 void ov12_022484D4(BattleSystem *bsys, GetterWork *data);
+void ov12_022628A0(BattleSystem* arg0, u32 arg1, u32 arg2);
+void ov12_02265FC4(UnkBattleSystemSub17C* arg0, u32 arg1);
 
 #endif

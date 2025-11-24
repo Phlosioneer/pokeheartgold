@@ -21,5 +21,7 @@ BOOL GF_IsAnySEPlaying();
 void Sound_Stop();
 void Sound_SetMasterVolume(int volume);
 void sub_020062E0(u16 species, u8 a1, u8 form);
+void sub_0200602C(u32, u32);
+void sub_0201649C(void* arg0, u32 arg1);
 
 #endif // POKEHEARTGOLD_UNK_02005D10_H
