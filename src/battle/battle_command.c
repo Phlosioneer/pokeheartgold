@@ -6404,3 +6404,100 @@ static void Task_GetExp(SysTask *task, void *inData) {
         break;
     }
 }
+
+void BattleScript_CalcEffortValues(Party* arg0, int arg1, u32 arg2, u32 arg3) {
+    u8 stat_evs[6];
+    s32 i;
+    u16 total;
+    s16 gained_ev;
+    Pokemon* target_poke;
+    struct BaseStats* poke_stats;
+    
+    s32 temp_r0_3;
+    s32 temp_r0_4;
+    s32 temp_r5;
+    s32 temp_r6_2;
+    u16 temp_r6;
+    
+    gained_ev = 0;
+    poke_stats = AllocAndLoadMonPersonal_HandleAlternateForm(arg2, arg3, HEAP_ID_BATTLE);
+    target_poke = Party_GetMonByIndex(arg0, arg1);
+    temp_r6 = GetMonData(target_poke, 6, 0);
+    temp_r5 = GetItemAttr(temp_r6, 1, HEAP_ID_BATTLE);
+    temp_r6_2 = GetItemAttr(temp_r6, 2, HEAP_ID_BATTLE);
+    
+    total = 0;
+    for (i = 0; i < 6; i++) {
+        stat_evs[i] = GetMonData(target_poke, i + 0xD, 0);
+        total += stat_evs[i];
+    }
+    
+    for (i = 0; i < 6; i++) {
+        if (total >= 510) {
+            break;
+        }
+        switch (i) {
+        case 0:
+            gained_ev = GetPersonalAttr(poke_stats, 0xA);
+            if (temp_r5 == 0x7A) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        case 1:
+            gained_ev = GetPersonalAttr(poke_stats, 0xB);
+            if (temp_r5 == 0x75) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        case 2:
+            gained_ev = GetPersonalAttr(poke_stats, 0xC);
+            if (temp_r5 == 0x76) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        case 3:
+            gained_ev = GetPersonalAttr(poke_stats, 0xD);
+            if (temp_r5 == 0x79) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        case 4:
+            gained_ev = GetPersonalAttr(poke_stats, 0xE);
+            if (temp_r5 == 0x77) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        case 5:
+            gained_ev = GetPersonalAttr(poke_stats, 0xF);
+            if (temp_r5 == 0x78) {
+                gained_ev += temp_r6_2;
+            }
+            break;
+        }
+        
+        if (Party_MaskMonsWithPokerus(arg0, MaskOfFlagNo(arg1)) != 0) {
+            gained_ev *= 2;
+        }
+        
+        if (temp_r5 == 0x32) {
+            gained_ev *= 2;
+        }
+        
+        temp_r0_3 = total + gained_ev;
+        if (temp_r0_3 > 510) {
+            gained_ev -= temp_r0_3 - 510;
+        }
+        
+        temp_r0_4 = stat_evs[i] + gained_ev;
+        if (temp_r0_4 > 255) {
+            gained_ev -= temp_r0_4 - 255;
+        }
+        
+        stat_evs[i] += gained_ev;
+        total += gained_ev;
+        SetMonData(target_poke, i + 0xD, &stat_evs[i]);
+    }
+    
+    FreeMonPersonal(poke_stats);
+}
+
